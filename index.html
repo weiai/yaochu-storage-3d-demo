@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>站址规划 · 建筑解构 | HYDL-NA26041C-A02-01</title>
+  <meta name="description" content="以 HYDL-NA26041C-A02-01 站址规划总平面图为蓝本的建筑解构交互页面：Blender 程序化重建 + Three.js WebGPU 实时渲染。" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44'%3E%3Cpath d='M22 4 39 13.5 22 23 5 13.5 22 4Z' fill='none' stroke='%234fe3d0' stroke-width='2.4'/%3E%3Cpath d='M5 22.5 22 32l17-9.5' fill='none' stroke='%234fe3d0' stroke-width='2.4' opacity='.6'/%3E%3Cpath d='M5 31 22 40.5 39 31' fill='none' stroke='%234fe3d0' stroke-width='2.4' opacity='.35'/%3E%3C/svg%3E" />
+  <script type="module" crossorigin src="./assets/index-BWl1oSyx.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-D_3LJ3K2.css">
+</head>
+<body>
+  <div id="app">
+    <canvas id="gl"></canvas>
+    <div class="vignette" aria-hidden="true"></div>
+    <div class="grain" aria-hidden="true"></div>
+
+    <!-- ───────────── 顶栏 ───────────── -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 44 44" fill="none">
+            <path d="M22 4 39 13.5 22 23 5 13.5 22 4Z" stroke="currentColor" stroke-width="1.6" />
+            <path d="M5 22.5 22 32l17-9.5" stroke="currentColor" stroke-width="1.6" opacity=".55" />
+            <path d="M5 31 22 40.5 39 31" stroke="currentColor" stroke-width="1.6" opacity=".28" />
+            <circle cx="22" cy="13.5" r="2.4" fill="currentColor" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <div class="kicker">SITE PLAN DECONSTRUCTION · HYDL-NA26041C-A02-01</div>
+          <h1>站址规划 · 建筑解构</h1>
+          <div class="subtitle">恭城曜储 200MW/400MWh 独立共享储能电站（一期） <span class="dot">·</span> 8 栋建筑 <span class="dot">·</span> 8 组储能 <span class="dot">·</span> 3.4573 公顷</div>
+        </div>
+      </div>
+
+      <div class="top-stats">
+        <div class="stat"><b>34,571</b><span>用地面积 m²</span></div>
+        <div class="stat"><b>2,671</b><span>建筑占地 m²</span></div>
+        <div class="stat"><b>72</b><span>储能舱（8 组 × 9）</span></div>
+        <div class="stat"><b>9.6</b><span>最高建筑 m</span></div>
+        <div class="backend" id="backendPill"><i></i><span>初始化…</span></div>
+      </div>
+    </header>
+
+    <!-- ───────────── 左侧：索引 ───────────── -->
+    <aside class="panel left" id="leftPanel">
+      <div class="panel-scroll">
+        <div class="panel-head">
+          <span class="ph-cn">建筑索引</span>
+          <span class="ph-en">BUILT INDEX</span>
+          <span class="ph-count">08</span>
+        </div>
+        <div id="bldList" class="bld-list"></div>
+
+        <div class="panel-head mt">
+          <span class="ph-cn">功能分区</span>
+          <span class="ph-en">ZONES</span>
+        </div>
+        <div id="zoneList" class="zone-list"></div>
+
+        <div class="left-foot">
+          <div class="src-tag">蓝本 <b>HYDL-NA26041C-A02-01</b></div>
+          <div class="src-note">DWG → libredwg → ezdxf → Blender 程序化重建 → WebGPU 解构</div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ───────────── 右侧：上下文面板 ───────────── -->
+    <aside class="panel right" id="rightPanel">
+      <div class="panel-scroll" id="rightContent"></div>
+    </aside>
+
+    <!-- ───────────── 底部控制坞 ───────────── -->
+    <footer class="dock">
+      <button id="tourCta" class="tour-cta" title="一键全景细节穿梭 (T)">
+        <span class="tc-ico">▶</span>
+        <span class="tc-txt">全景穿梭<em>DRONE TOUR</em></span>
+      </button>
+      <button id="exportCta" class="tour-export" title="一键穿梭并导出演示视频 (MP4)">
+        <span class="te-ico">⤓</span>
+        <span class="te-txt">导出视频<em>EXPORT VIDEO</em></span>
+      </button>
+
+      <div class="seg" id="modeSeg" role="tablist">
+        <button data-mode="overview" class="on">总平面<span>OVERVIEW</span></button>
+        <button data-mode="site">场地解构<span>SITE CUT</span></button>
+        <button data-mode="building" id="btnBuilding" disabled>建筑解构<span>BUILDING</span></button>
+      </div>
+
+      <div class="slider-wrap" id="sliderWrap">
+        <div class="slider-head">
+          <span id="explodeLabel">解构深度</span>
+          <b id="explodeVal">0%</b>
+        </div>
+        <input id="explode" type="range" min="0" max="100" step="1" value="0" aria-label="解构深度" />
+      </div>
+
+      <div class="view-btns">
+        <button data-view="iso" title="鸟瞰视角">鸟瞰</button>
+        <button data-view="top" title="正俯视角">俯视</button>
+        <button data-view="reset" title="复位场景 (R)">复位</button>
+        <button id="labelsBtn" class="on" title="显示/隐藏标注 (L)">标注</button>
+      </div>
+    </footer>
+
+    <!-- ───────────── 环境控制 (季节 / 天气) ───────────── -->
+    <div class="env-bar" id="envBar" role="group" aria-label="季节与天气设置">
+      <div class="env-group">
+        <span class="env-k">季节<em>SEASON</em></span>
+        <div class="env-opts" id="seasonOpts">
+          <button data-season="spring" class="on" title="春季 · 山野草甸涂鸦"><i class="se-dot" style="--c:#8dd36b"></i>春</button>
+          <button data-season="summer" title="夏季 · 碧海浪花涂鸦"><i class="se-dot" style="--c:#4fd6c4"></i>夏</button>
+          <button data-season="autumn" title="秋季 · 暖霞远山涂鸦"><i class="se-dot" style="--c:#f0a84a"></i>秋</button>
+          <button data-season="winter" title="冬季 · 雪原林道涂鸦"><i class="se-dot" style="--c:#bcdcff"></i>冬</button>
+        </div>
+      </div>
+      <span class="env-sep" aria-hidden="true"></span>
+      <div class="env-group">
+        <span class="env-k">天气<em>WEATHER</em></span>
+        <div class="env-opts" id="weatherOpts">
+          <button data-weather="sunny" class="on" title="晴天"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M18.7 5.3l-1.8 1.8M7.1 16.9l-1.8 1.8"/></svg>晴</button>
+          <button data-weather="cloudy" title="多云"><svg viewBox="0 0 24 24"><circle cx="8.5" cy="8.5" r="3"/><path d="M8.5 2.8v1.5M3 8.5h1.5M4.7 4.7l1.1 1.1M12.3 4.7l-1.1 1.1"/><path d="M7.5 19h9.2a3.6 3.6 0 0 0 .4-7.2 5.2 5.2 0 0 0-9.9-1.2A4.2 4.2 0 0 0 7.5 19Z"/></svg>多云</button>
+          <button data-weather="overcast" title="阴天"><svg viewBox="0 0 24 24"><path d="M6.6 18.5h10.6a3.9 3.9 0 0 0 .4-7.8 5.7 5.7 0 0 0-10.9-1.3 4.6 4.6 0 0 0-.1 9.1Z"/></svg>阴</button>
+          <button data-weather="rain" title="雨天"><svg viewBox="0 0 24 24"><path d="M6.6 15.5h10.6a3.9 3.9 0 0 0 .4-7.8 5.7 5.7 0 0 0-10.9-1.3 4.6 4.6 0 0 0-.1 9.1Z"/><path d="M8.2 18.2l-.9 2.3M12 18.2l-.9 2.3M15.8 18.2l-.9 2.3"/></svg>雨</button>
+          <button data-weather="snow" title="雪天"><svg viewBox="0 0 24 24"><path d="M12 2.8v18.4M4 7.4l16 9.2M20 7.4 4 16.6M9.2 4.6 12 7.4l2.8-2.8M9.2 19.4 12 16.6l2.8 2.8M4.2 10.6l3.8-.9-.9-3.8M19.8 13.4l-3.8.9.9 3.8M19.8 10.6l-3.8-.9.9-3.8M4.2 13.4l3.8.9-.9 3.8"/></svg>雪</button>
+        </div>
+      </div>
+      <div class="env-state" id="envState" aria-live="polite">春季 · 晴</div>
+    </div>
+
+    <!-- 指北针 -->
+    <div class="compass" id="compass" title="指北针">
+      <svg viewBox="0 0 64 64" fill="none">
+        <circle cx="32" cy="32" r="26" stroke="rgba(255,255,255,.16)" stroke-width="1" />
+        <circle cx="32" cy="32" r="20" stroke="rgba(255,255,255,.08)" stroke-width="1" stroke-dasharray="2 3" />
+        <g id="compassRose">
+          <path d="M32 9 37 30 32 26 27 30 32 9Z" fill="#4fe3d0" />
+          <path d="M32 55 27 34 32 38 37 34 32 55Z" fill="rgba(255,255,255,.35)" />
+          <text x="32" y="7" text-anchor="middle" fill="#9ff3e7" font-size="7" font-family="monospace" letter-spacing="1">N</text>
+        </g>
+        <circle cx="32" cy="32" r="2" fill="#07101c" stroke="#4fe3d0" stroke-width="1.2" />
+      </svg>
+    </div>
+
+    <!-- ───────────── 叠加层 ───────────── -->
+    <div id="labels" class="labels"></div>
+    <div id="tooltip" class="tooltip"></div>
+    <div id="toast" class="toast"></div>
+    <div id="hint" class="hint">
+      <span>拖拽旋转</span><i></i><span>滚轮缩放</span><i></i><span>点击建筑进入解构</span><i></i><span>按 T 全景穿梭</span>
+    </div>
+
+    <!-- ───────────── 全景细节穿梭 HUD ───────────── -->
+    <div id="tourHud" class="tour-hud" aria-hidden="true">
+      <div class="tour-bar top"></div>
+      <div class="tour-bar bottom"></div>
+      <div class="tour-head">
+        <div class="tour-brand">
+          <span class="tour-rec"></span>
+          <span class="tb-k">DRONE TOUR</span>
+          <span class="tb-sep"></span>
+          <span class="tb-t">全景细节穿梭</span>
+        </div>
+        <div class="tour-btns">
+          <span id="recChip" class="rec-chip"><i></i><b>REC</b><span id="recTime">00:00</span></span>
+          <button id="tourExport" title="导出演示视频 (E)">导出视频</button>
+          <button id="tourSpeed" title="切换巡游倍速">1.0×</button>
+          <button id="tourPause" title="暂停 / 继续 (空格)">暂停</button>
+          <button id="tourExit" class="exit" title="退出巡游 (ESC)">退出</button>
+        </div>
+      </div>
+      <div class="tour-caption" id="tourCaption">
+        <div class="tc-idx"><b id="tourIdx">01</b><i>/</i><span id="tourCount">19</span></div>
+        <div class="tc-body">
+          <div class="tc-title" id="tourTitle">站址全景</div>
+          <div class="tc-sub" id="tourSub"></div>
+        </div>
+      </div>
+      <div class="tour-progress">
+        <div class="tp-track"><i id="tourFill"></i></div>
+        <div class="tp-meta">
+          <span><b id="tourTime">00:00</b> / <span id="tourDur">00:00</span></span>
+          <span>空格 暂停 · ESC 退出 · E 导出视频</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ───────────── 加载屏 ───────────── -->
+    <div id="loader" class="loader">
+      <div class="loader-card">
+        <div class="loader-mark">
+          <svg viewBox="0 0 44 44" fill="none">
+            <path d="M22 4 39 13.5 22 23 5 13.5 22 4Z" stroke="currentColor" stroke-width="1.4" />
+            <path d="M5 22.5 22 32l17-9.5" stroke="currentColor" stroke-width="1.4" opacity=".55" />
+            <path d="M5 31 22 40.5 39 31" stroke="currentColor" stroke-width="1.4" opacity=".28" />
+          </svg>
+        </div>
+        <div class="loader-kicker">SITE PLAN DECONSTRUCTION</div>
+        <div class="loader-title">站址规划 · 建筑解构</div>
+        <div class="loader-sub">HYDL-NA26041C-A02-01 · 站址规划总平面图</div>
+        <div class="loader-bar"><i id="loaderBar"></i></div>
+        <div class="loader-step" id="loaderStep">正在载入站点数据…</div>
+      </div>
+    </div>
+  </div>
+
+</body>
+</html>
